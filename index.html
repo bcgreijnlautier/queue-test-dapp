@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Queue Test dApp</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, sans-serif; padding: 20px; background: #1a1a2e; color: #eee; }
+    h1 { font-size: 20px; margin-bottom: 16px; }
+    button {
+      display: block; width: 100%; padding: 14px; margin: 8px 0;
+      border: none; border-radius: 10px; font-size: 16px; font-weight: 600;
+      cursor: pointer; color: #fff;
+    }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #connectBtn { background: #4361ee; }
+    #queueBtn { background: #e63946; }
+    .status { font-size: 13px; color: #aaa; margin: 4px 0; font-family: monospace; }
+    .status.ok { color: #2ecc71; }
+    .status.err { color: #e63946; }
+    .status.pending { color: #f1c40f; }
+    #log { margin-top: 16px; }
+    .section { margin: 16px 0; padding: 12px; background: #16213e; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Request Queue Test</h1>
+
+  <div class="section">
+    <button id="connectBtn" onclick="doConnect()">1. Connect Wallet</button>
+    <div id="connectStatus" class="status"></div>
+  </div>
+
+  <div class="section">
+    <button id="queueBtn" onclick="fireMultipleRequests()" disabled>2. Send 3 Sign Requests (simultaneous)</button>
+    <div id="req1" class="status"></div>
+    <div id="req2" class="status"></div>
+    <div id="req3" class="status"></div>
+  </div>
+
+  <div class="section">
+    <div id="summary" class="status"></div>
+  </div>
+
+  <script>
+    function log(id, msg, cls) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.className = 'status ' + (cls || '');
+    }
+
+    async function doConnect() {
+      document.getElementById('connectBtn').disabled = true;
+      log('connectStatus', 'Connecting...', 'pending');
+      try {
+        const result = await window.shield.connect();
+        log('connectStatus', 'Connected: ' + result.address, 'ok');
+        document.getElementById('queueBtn').disabled = false;
+      } catch (e) {
+        log('connectStatus', 'Error: ' + e.message, 'err');
+        document.getElementById('connectBtn').disabled = false;
+      }
+    }
+
+    function fireMultipleRequests() {
+      document.getElementById('queueBtn').disabled = true;
+      log('summary', '', '');
+
+      const messages = [
+        new TextEncoder().encode('Sign request ONE'),
+        new TextEncoder().encode('Sign request TWO'),
+        new TextEncoder().encode('Sign request THREE'),
+      ];
+
+      let completed = 0;
+      const results = [null, null, null];
+      const startTime = Date.now();
+
+      // Fire all 3 WITHOUT awaiting - this triggers the queue
+      messages.forEach((msg, i) => {
+        const n = i + 1;
+        log('req' + n, 'Request ' + n + ': pending...', 'pending');
+
+        window.shield.signMessage(msg).then((sig) => {
+          const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+          results[i] = 'ok';
+          log('req' + n, 'Request ' + n + ': APPROVED (signature received) [' + elapsed + 's]', 'ok');
+          completed++;
+          checkDone();
+        }).catch((e) => {
+          const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+          results[i] = 'err';
+          log('req' + n, 'Request ' + n + ': REJECTED (' + e.message + ') [' + elapsed + 's]', 'err');
+          completed++;
+          checkDone();
+        });
+      });
+
+      function checkDone() {
+        if (completed === 3) {
+          const allOk = results.every(r => r === 'ok');
+          log('summary',
+            allOk ? 'ALL 3 APPROVED - check timing above' : 'Done - ' + results.filter(r => r === 'ok').length + '/3 approved',
+            allOk ? 'ok' : 'err'
+          );
+          document.getElementById('queueBtn').disabled = false;
+        }
+      }
+    }
+  </script>
+</body>
+</html>
