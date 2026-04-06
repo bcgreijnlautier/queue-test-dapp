@@ -54,7 +54,7 @@
       document.getElementById('connectBtn').disabled = true;
       log('connectStatus', 'Connecting...', 'pending');
       try {
-        const result = await window.shield.connect();
+        const result = await window.shield.connect('testnet', 'NO_DECRYPT');
         log('connectStatus', 'Connected: ' + result.address, 'ok');
         document.getElementById('queueBtn').disabled = false;
       } catch (e) {
@@ -85,7 +85,7 @@
         window.shield.signMessage(msg).then((sig) => {
           const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
           results[i] = 'ok';
-          log('req' + n, 'Request ' + n + ': APPROVED (signature received) [' + elapsed + 's]', 'ok');
+          log('req' + n, 'Request ' + n + ': APPROVED [' + elapsed + 's]', 'ok');
           completed++;
           checkDone();
         }).catch((e) => {
@@ -101,7 +101,7 @@
         if (completed === 3) {
           const allOk = results.every(r => r === 'ok');
           log('summary',
-            allOk ? 'ALL 3 APPROVED - check timing above' : 'Done - ' + results.filter(r => r === 'ok').length + '/3 approved',
+            allOk ? 'ALL 3 APPROVED - check timing' : 'Done - ' + results.filter(r => r === 'ok').length + '/3 approved',
             allOk ? 'ok' : 'err'
           );
           document.getElementById('queueBtn').disabled = false;
